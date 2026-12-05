@@ -18,9 +18,14 @@ flowchart LR
         DB[("output/baby_names.db<br/>SQLite<br/>• names_by_year<br/>• name_summary")]
     end
 
-    SSA -. scripts/make_sample.py .-> Sample
-    Sample --> E --> T --> L --> DB
-    Tests -. verify .-> E & T & L
+    SSA -.->|"scripts/make_sample.py"| Sample
+    Sample --> E
+    E --> T
+    T --> L
+    L --> DB
+    Tests -.->|"verify"| E
+    Tests -.->|"verify"| T
+    Tests -.->|"verify"| L
 ```
 
 ## Components
