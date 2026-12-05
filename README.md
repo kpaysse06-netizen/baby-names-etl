@@ -2,27 +2,39 @@
 
 **Author:** Kendall Paysse (xmw2sb)
 
-An extract → transform → load pipeline for the U.S. Social Security Administration's
-**[Baby Names from Social Security Card Applications – National Data](https://catalog.data.gov/dataset/baby-names-from-social-security-card-applications-national-data)**
-(listed on data.gov). It reads the raw yearly files, cleans and ranks them, and loads
-the result into a SQLite database. Everything runs in Docker.
+A containerized extract → transform → load pipeline for U.S. baby name data. It reads the
+Social Security Administration's yearly name files, rejects invalid rows, ranks every name
+within its year and sex, computes each name's share of births and an all-years summary,
+and saves the result as a SQLite database plus CSV files in a folder mounted from the host.
 
-See [docs/architecture.md](docs/architecture.md) for the architecture diagram.
+## Data source
 
-## Dataset
+**[Baby Names from Social Security Card Applications – National Data](https://catalog.data.gov/dataset/baby-names-from-social-security-card-applications-national-data)**,
+published by the U.S. Social Security Administration on data.gov
+(download: <https://www.ssa.gov/oact/babynames/limits.html>, "National data").
 
-SSA publishes one file per year (`yob1880.txt` … `yobYYYY.txt`) inside `names.zip`.
-Each line is `Name,Sex,Count` with no header, e.g. `Olivia,F,17728`. Names with fewer
-than 5 occurrences in a year are excluded by SSA for privacy. The data is published by
-the Social Security Administration under a public domain license
-([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)), so it can be
-redistributed here.
+- Format: `names.zip` holds one file per year, `yob1880.txt` … `yobYYYY.txt`. Each line is
+  `Name,Sex,Count` (CSV text, no header), e.g. `Olivia,F,15329`.
+- Names with fewer than 5 births in a year are left out by SSA for privacy.
+- License: public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
 
-`data/sample/` holds a small subset in the same format so the pipeline runs out of the box.
+**Sample data:** `data/sample/` contains the real SSA files for 2021–2023, cut to the top 50
+names per sex per year (300 rows) with `scripts/make_sample.py`. No account or API key is needed.
 
-## Quick start (Docker)
+## Architecture
 
-Only Docker is required on the host. Run these from the repository root.
+![Architecture diagram: SSA files are copied into the container, extracted, transformed, and loaded into ./output on the host through a bind mount](assets/architecture.svg)
+
+| Stage | Function | What it does |
+|---|---|---|
+| Extract | `pipeline/extract.py` → `extract()` | Reads every `yobYYYY.txt` from a folder or `names.zip`; takes the year from the file name; yields raw records (`year`, `name`, `sex`, `count` as text) one at a time, so the full dataset never sits in memory all at once |
+| Transform | `pipeline/transform.py` → `transform()` | Rejects rows with an invalid name, sex, or count (each one is logged and counted); trims and capitalizes names; converts counts to integers; merges duplicate (year, name, sex) rows; ranks names per year and sex (ties share a rank); computes `pct_of_births`; builds a per-name summary |
+| Load | `pipeline/load.py` → `load()` | Writes the SQLite tables `names_by_year` and `name_summary` plus a CSV copy of each; replaces them on every run (idempotent) |
+| Run | `pipeline/__main__.py` → `run()` | Runs the three stages in order and saves run metrics |
+
+## Build, run, and test
+
+Requirements: Docker only (Rancher Desktop or Docker Desktop). Run these from the repository root.
 
 **1. Build the image**
 
@@ -30,48 +42,80 @@ Only Docker is required on the host. Run these from the repository root.
 docker build -t baby-names-etl .
 ```
 
-**2. Run the complete pipeline on the sample data**
+**2. Run the complete pipeline on the sample data** (one command)
 
 ```bash
-docker run --rm -v "$(pwd)/output:/app/output" baby-names-etl
+docker run --rm -v "$PWD/output":/app/output baby-names-etl
 ```
 
-The `-v` flag mounts the host folder `./output` at `/app/output` inside the container,
-so the database is still there after the container exits.
+`-v "$PWD/output":/app/output` mounts the host folder `./output` into the container at
+`/app/output` (as in Class 09, §2.4), so the results stay on your computer after the
+container exits. Docker creates `./output` if it does not exist.
 
-**3. Run all automated tests inside the container**
+**3. Run all automated tests inside the container** (separate command)
 
 ```bash
 docker run --rm baby-names-etl pytest -v
 ```
 
-> Windows PowerShell: replace `"$(pwd)/output"` with `"${PWD}/output"`.
+pytest prints `PASSED`/`FAILED` for each test and exits with a non-zero status if any test fails.
+
+> Windows PowerShell: replace `"$PWD/output"` with `"${PWD}/output"`.
+
+### Configuration
+
+None is required: no accounts, API keys, or environment variables (so there is no `.env.example`).
+The pipeline accepts two optional arguments:
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `--source` | `data/sample` | Folder of `yobYYYY.txt` files, or `names.zip` |
+| `--output` | `output` | Folder for the results |
+
+To run on the full SSA dataset (1880 to the latest year, about 2.2 million rows), download
+`names.zip` and mount it read-only. If your browser unzipped it into a `names` folder, mount
+that folder instead (`-v "$HOME/Downloads/names":/data/names:ro` and `--source /data/names`).
+
+```bash
+docker run --rm \
+  -v "$HOME/Downloads/names.zip":/data/names.zip:ro \
+  -v "$PWD/output":/app/output \
+  baby-names-etl python -m pipeline --source /data/names.zip --output output
+```
+
+The full run took about 4 minutes and about 1 GB of memory in Docker (Rancher Desktop, 2 GB VM).
 
 ## Output
 
 | | Location |
 |---|---|
-| On the host | `./output/baby_names.db` |
-| Inside the container | `/app/output/baby_names.db` |
+| On the host (persists) | `./output/` |
+| Inside the container | `/app/output/` |
 
-The output is a SQLite database with two tables, `names_by_year` and `name_summary`
-(schema in [docs/architecture.md](docs/architecture.md)).
+| File | Contents |
+|---|---|
+| `baby_names.db` | SQLite database with tables `names_by_year` and `name_summary` |
+| `names_by_year.csv` | One row per year, name, and sex: `year, name, sex, count, rank, pct_of_births` |
+| `name_summary.csv` | One row per name and sex: `name, sex, total_count, first_year, last_year, peak_year, peak_count, years_present` |
+| `run_metrics.json` | Records read, rejected, merged, and written, plus elapsed time |
+
+`pct_of_births` is the percent of births among the names in the input for that year and sex
+(in the sample, the top 50 names per sex).
 
 ### Expected result
 
-Running step 2 prints:
+Step 2 prints:
 
 ```
 INFO Extracted 300 raw rows from data/sample
-INFO Transformed into 300 yearly rows and 108 name summaries
-INFO Loaded into output/baby_names.db
+INFO Transformed into 300 yearly rows and 108 name summaries (0 rows rejected)
+INFO Loaded into output/baby_names.db, output/names_by_year.csv, output/name_summary.csv
+INFO Run metrics: {"source": "data/sample", "records_read": 300, "records_rejected": 0, "duplicates_merged": 0, "records_written": 300, "summary_rows_written": 108, "elapsed_seconds": 0.009}
 ```
 
-Full copies of both tables from a sample run are in
-[`docs/example_output/`](docs/example_output/)
-([names_by_year.csv](docs/example_output/names_by_year.csv),
-[name_summary.csv](docs/example_output/name_summary.csv)). An excerpt of `names_by_year`
-(top 3 names per sex in 2023):
+(`elapsed_seconds` varies.) The complete expected CSV files are in
+[`data/expected_output/`](data/expected_output/), and a test checks that a sample run
+reproduces them exactly. Excerpt of `names_by_year.csv` (top 3 per sex in 2023):
 
 | year | name | sex | count | rank | pct_of_births |
 |---|---|---|---|---|---|
@@ -82,66 +126,55 @@ Full copies of both tables from a sample run are in
 | 2023 | Noah | M | 19116 | 2 | 4.4614 |
 | 2023 | Oliver | M | 14792 | 3 | 3.4522 |
 
-`pct_of_births` is the share of births among the names in the input data for that
-year and sex (in the sample, the top 50 names per sex).
+## Tests
 
-To inspect the database without installing anything on the host:
+The SSA data is already clean, so `tests/fixtures/messy/` is a small, fixed input with
+known problems (a digit in a name, an invalid sex, non-numeric, zero, and missing counts,
+a duplicate name with different spacing and case, and a non-data file). `tests/conftest.py`
+lists what each row should do.
 
-```bash
-docker run --rm -v "$(pwd)/output:/app/output" baby-names-etl python -c \
-  "import sqlite3; [print(r) for r in sqlite3.connect('output/baby_names.db').execute('SELECT year, sex, name, count FROM names_by_year WHERE rank = 1 ORDER BY year, sex')]"
-```
+| Required case | File | What it checks |
+|---|---|---|
+| Extraction | `tests/test_1_extract.py` | The fixture gives exactly 11 records with fields `year, name, sex, count`; year comes from the file name; zip and folder give the same records; missing or empty sources raise clear errors |
+| Transformation | `tests/test_2_transform.py` | Specific values: `" 42 "` → `42`; `"  emma "` merges into `Emma` (100 + 50 = 150); ranks and percents (300/100 → 75%/25%); ties share a rank; summary totals and peak year |
+| Invalid or missing data | `tests/test_3_invalid_data.py` | Each kind of invalid row is rejected; the fixture rejects exactly 5 rows, and each rejection is logged |
+| Loading | `tests/test_4_load.py` | The database and CSV files have the expected columns and values; loading twice does not duplicate rows |
+| Complete pipeline | `tests/test_5_pipeline.py` | The fixture produces the exact expected rows and metrics (11 read, 5 rejected, 1 merged, 5 written); the sample run matches `data/expected_output/` |
 
-### Run on the full dataset
+GitHub Actions (`.github/workflows/tests.yml`) builds the image and runs the tests and the
+pipeline on every push.
 
-Download `names.zip` from <https://www.ssa.gov/oact/babynames/limits.html>
-("National data") and mount it into the container:
-
-```bash
-docker run --rm \
-  -v "$HOME/Downloads/names.zip:/data/names.zip:ro" \
-  -v "$(pwd)/output:/app/output" \
-  baby-names-etl python -m pipeline --source /data/names.zip --db output/baby_names.db
-```
-
-## Run without Docker
+## Run without Docker (optional)
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m pipeline            # uses data/sample → output/baby_names.db
+python -m pipeline     # data/sample -> output/
 pytest -v
 ```
 
-## Pipeline steps
-
-1. **Extract** (`pipeline/extract.py`): reads every `yobYYYY.txt` from a directory or
-   straight out of `names.zip` and takes the year from the file name.
-2. **Transform** (`pipeline/transform.py`):
-   - trims and capitalizes names; drops rows with non-letter names, sex other than F/M,
-     or a missing/non-positive count
-   - merges duplicate (year, name, sex) rows
-   - ranks names within each year and sex (ties share a rank) and computes percent of births
-   - builds a per-name summary (total, first/last year, peak year)
-3. **Load** (`pipeline/load.py`): writes `names_by_year` and `name_summary` to SQLite.
-   Tables are recreated each run, so re-running is safe (idempotent).
-
-## Tests
-
-`tests/` covers each stage plus the full run: parsing directories and zips, rejecting bad
-rows, merging duplicates, ranking with ties, percentages summing to 100, summary
-statistics, schema constraints, and idempotent reloads. GitHub Actions
-(`.github/workflows/tests.yml`) builds the image and runs the tests on every push.
+The pipeline uses only the Python standard library (`csv`, `sqlite3`, `zipfile`, …), so
+`requirements.txt` lists only `pytest`.
 
 ## Project layout
 
 ```
 ├── Dockerfile
-├── pipeline/            # extract.py, transform.py, load.py, __main__.py
-├── tests/               # pytest suite
-├── data/sample/         # sample yobYYYY.txt files
-├── scripts/make_sample.py  # rebuild data/sample from the real names.zip
-├── docs/architecture.md # architecture diagram
-├── docs/example_output/ # expected result from a sample run
-└── output/              # generated SQLite DB (git-ignored)
+├── requirements.txt          # pytest (the pipeline itself needs only the standard library)
+├── pipeline/                 # extract.py, transform.py, load.py, __main__.py
+├── tests/                    # pytest suite + fixtures/messy/
+├── data/sample/              # sample input (SSA format)
+├── data/expected_output/     # expected CSV output for the sample
+├── assets/architecture.svg   # architecture diagram
+├── scripts/make_sample.py    # rebuilds data/sample from the full names.zip
+├── LICENSE
+└── output/                   # created by a run (git-ignored)
 ```
+
+## Credits and license
+
+- **Data:** U.S. Social Security Administration, *Baby Names from Social Security Card
+  Applications – National Data*, via [data.gov](https://catalog.data.gov/dataset/baby-names-from-social-security-card-applications-national-data). Public domain (CC0 1.0).
+- **Tools:** Python, SQLite, [pytest](https://pytest.org), Docker, and the official
+  `python:3.12-slim` image.
+- **Code:** Kendall Paysse, released under the [MIT License](LICENSE).

@@ -8,4 +8,5 @@ venv
 output
 data/raw
 names.zip
-docs
+assets
+scripts

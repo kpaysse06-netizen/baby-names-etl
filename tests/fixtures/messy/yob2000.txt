@@ -1,0 +1,10 @@
+Emma,F,100
+  emma ,f,50
+Noah,M,80
+Ava,F,100
+Bad1,F,10
+Zed,X,10
+Liam,M,abc
+Mia,F,0
+Short,F
+

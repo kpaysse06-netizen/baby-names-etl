@@ -1,30 +1,41 @@
+"""Shared fixtures.
+
+tests/fixtures/messy/ is a tiny, fixed input in SSA format with known problems:
+
+yob2000.txt
+    Emma,F,100        valid
+      emma ,f,50      valid after trimming/capitalizing -> merges with Emma (150)
+    Noah,M,80         valid
+    Ava,F,100         valid
+    Bad1,F,10         rejected: name contains a digit
+    Zed,X,10          rejected: sex is not F or M
+    Liam,M,abc        rejected: count is not a number
+    Mia,F,0           rejected: count is not positive
+    Short,F           rejected: count is missing
+    (blank line)      skipped by extract
+yob2001.txt
+    Emma,F,300
+    Noah,M,80
+notes.txt             not a yobYYYY.txt file -> ignored by extract
+"""
+
 from pathlib import Path
 
 import pytest
 
-SAMPLE_DIR = Path(__file__).resolve().parent.parent / "data" / "sample"
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def messy_dir() -> Path:
+    return ROOT / "tests" / "fixtures" / "messy"
 
 
 @pytest.fixture
 def sample_dir() -> Path:
-    return SAMPLE_DIR
+    return ROOT / "data" / "sample"
 
 
 @pytest.fixture
-def messy_dir(tmp_path: Path) -> Path:
-    """A tiny SSA-format directory containing rows the transform must reject or fix."""
-    (tmp_path / "yob2000.txt").write_text(
-        "Emma,F,100\n"
-        "  emma ,f,50\n"      # whitespace/case variant -> merges with Emma
-        "Noah,M,80\n"
-        "Ava,F,100\n"         # ties Emma's original count before merge
-        "Bad1,F,10\n"         # non-letter name -> dropped
-        "Zed,X,10\n"          # invalid sex -> dropped
-        "Liam,M,abc\n"        # non-numeric count -> dropped
-        "Mia,F,0\n"           # zero count -> dropped
-        "Short,F\n"           # missing count -> dropped
-        "\n"
-    )
-    (tmp_path / "yob2001.txt").write_text("Emma,F,300\nNoah,M,80\n")
-    (tmp_path / "notes.txt").write_text("not a data file\n")
-    return tmp_path
+def expected_output_dir() -> Path:
+    return ROOT / "data" / "expected_output"

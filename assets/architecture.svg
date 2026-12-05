@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="760" viewBox="0 0 1300 760" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <marker id="arrow-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#777"/>
+    </marker>
+  </defs>
+
+  <rect width="1300" height="760" fill="#ffffff"/>
+
+  <!-- External service -->
+  <rect x="40" y="20" width="270" height="62" rx="8" fill="#f3f3f3" stroke="#777" stroke-dasharray="6 4"/>
+  <text x="175" y="44" text-anchor="middle" font-size="15" font-weight="bold" fill="#222">SSA website (ssa.gov)</text>
+  <text x="175" y="64" text-anchor="middle" font-size="12" fill="#444">external data source: names.zip (national data)</text>
+
+  <!-- Host machine -->
+  <rect x="20" y="150" width="1260" height="560" rx="10" fill="none" stroke="#555" stroke-width="2"/>
+  <text x="1265" y="172" text-anchor="end" font-size="14" font-weight="bold" fill="#333">Host machine (only Docker installed)</text>
+
+  <!-- External -> host sample (one-time setup) -->
+  <line x1="175" y1="82" x2="175" y2="228" stroke="#777" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow-grey)"/>
+  <text x="185" y="102" font-size="11.5" fill="#444">names.zip (CSV text in ZIP)</text>
+  <text x="185" y="117" font-size="11.5" fill="#444">browser download, then</text>
+  <text x="185" y="132" font-size="11.5" fill="#444">scripts/make_sample.py (once)</text>
+
+  <!-- Host: sample input -->
+  <rect x="50" y="230" width="250" height="120" rx="8" fill="#eef4fb" stroke="#4a78b5" stroke-width="1.5"/>
+  <text x="175" y="254" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">Input: data/sample/</text>
+  <text x="62" y="276" font-size="12" fill="#333">yob2021.txt, yob2022.txt, yob2023.txt</text>
+  <text x="62" y="295" font-size="12" fill="#333">format: CSV text, no header</text>
+  <text x="62" y="314" font-size="12" font-family="Menlo, monospace" fill="#333">Name,Sex,Count</text>
+  <text x="62" y="333" font-size="12" fill="#333">top 50 names per sex per year</text>
+
+  <text x="55" y="392" font-size="11.5" fill="#333">docker build: COPY data/sample/</text>
+  <text x="55" y="407" font-size="11.5" fill="#333">into the image (no mount needed)</text>
+
+  <!-- Host: output -->
+  <rect x="50" y="520" width="250" height="160" rx="8" fill="#fdf1e6" stroke="#c77a2e" stroke-width="2"/>
+  <text x="175" y="544" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">Output: ./output/</text>
+  <text x="175" y="562" text-anchor="middle" font-size="11.5" fill="#8a4b10">persists after the container exits</text>
+  <text x="62" y="586" font-size="12" fill="#333">baby_names.db (SQLite: 2 tables)</text>
+  <text x="62" y="606" font-size="12" fill="#333">names_by_year.csv</text>
+  <text x="62" y="626" font-size="12" fill="#333">name_summary.csv</text>
+  <text x="62" y="646" font-size="12" fill="#333">run_metrics.json</text>
+  <text x="62" y="666" font-size="11" fill="#666">example: data/expected_output/</text>
+
+  <!-- Container boundary -->
+  <rect x="360" y="185" width="905" height="495" rx="10" fill="#fafafa" stroke="#2b2b2b" stroke-width="2" stroke-dasharray="10 6"/>
+  <text x="378" y="208" font-size="14" font-weight="bold" fill="#222">Docker container: baby-names-etl  (python:3.12-slim, python -m pipeline)</text>
+
+  <!-- Host sample -> container sample (docker build COPY) -->
+  <path d="M300,330 L330,330 L330,515 L388,515" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Extract -->
+  <rect x="390" y="235" width="215" height="185" rx="8" fill="#eef4fb" stroke="#4a78b5" stroke-width="1.5"/>
+  <text x="497" y="259" text-anchor="middle" font-size="15" font-weight="bold" fill="#222">Extract</text>
+  <text x="497" y="276" text-anchor="middle" font-size="11" font-family="Menlo, monospace" fill="#555">extract.py: extract()</text>
+  <text x="402" y="300" font-size="12" fill="#333">• read every yobYYYY.txt from</text>
+  <text x="402" y="316" font-size="12" fill="#333">  a folder or names.zip</text>
+  <text x="402" y="336" font-size="12" fill="#333">• take the year from file name</text>
+  <text x="402" y="356" font-size="12" fill="#333">• yield rows one at a time</text>
+  <text x="402" y="376" font-size="12" fill="#333">• ignore other files; clear</text>
+  <text x="402" y="396" font-size="12" fill="#333">  error if source missing/empty</text>
+
+  <!-- Transform -->
+  <rect x="695" y="235" width="245" height="185" rx="8" fill="#eef8ef" stroke="#3d8b4a" stroke-width="1.5"/>
+  <text x="817" y="259" text-anchor="middle" font-size="15" font-weight="bold" fill="#222">Transform</text>
+  <text x="817" y="276" text-anchor="middle" font-size="11" font-family="Menlo, monospace" fill="#555">transform.py: transform()</text>
+  <text x="707" y="300" font-size="12" fill="#333">• reject invalid name/sex/count</text>
+  <text x="707" y="316" font-size="12" fill="#333">  (logged and counted)</text>
+  <text x="707" y="336" font-size="12" fill="#333">• trim + capitalize names</text>
+  <text x="707" y="356" font-size="12" fill="#333">• count text → int; merge duplicates</text>
+  <text x="707" y="376" font-size="12" fill="#333">• rank + % of births per year/sex</text>
+  <text x="707" y="396" font-size="12" fill="#333">• per-name summary (total, peak)</text>
+
+  <!-- Load -->
+  <rect x="1030" y="235" width="215" height="185" rx="8" fill="#fdf1e6" stroke="#c77a2e" stroke-width="1.5"/>
+  <text x="1137" y="259" text-anchor="middle" font-size="15" font-weight="bold" fill="#222">Load</text>
+  <text x="1137" y="276" text-anchor="middle" font-size="11" font-family="Menlo, monospace" fill="#555">load.py: load()</text>
+  <text x="1042" y="300" font-size="12" fill="#333">• SQLite tables</text>
+  <text x="1042" y="316" font-size="12" fill="#333">  names_by_year, name_summary</text>
+  <text x="1042" y="336" font-size="12" fill="#333">• CSV copy of each table</text>
+  <text x="1042" y="356" font-size="12" fill="#333">• run_metrics.json</text>
+  <text x="1042" y="376" font-size="12" fill="#333">• replaced on every run</text>
+  <text x="1042" y="392" font-size="12" fill="#333">  (idempotent)</text>
+
+  <!-- E -> T -->
+  <line x1="605" y1="345" x2="693" y2="345" stroke="#333" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="649" y="316" text-anchor="middle" font-size="11" fill="#333">raw records</text>
+  <text x="649" y="330" text-anchor="middle" font-size="11" fill="#333">dicts, streamed</text>
+
+  <!-- T -> L -->
+  <line x1="940" y1="345" x2="1028" y2="345" stroke="#333" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="984" y="302" text-anchor="middle" font-size="11" fill="#333">ranked rows,</text>
+  <text x="984" y="316" text-anchor="middle" font-size="11" fill="#333">name summary,</text>
+  <text x="984" y="330" text-anchor="middle" font-size="11" fill="#333">rejected count</text>
+
+  <!-- Container sample -->
+  <rect x="390" y="480" width="215" height="75" rx="8" fill="#eef4fb" stroke="#4a78b5" stroke-width="1.2"/>
+  <text x="497" y="504" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">/app/data/sample/</text>
+  <text x="497" y="523" text-anchor="middle" font-size="11.5" fill="#333">copied into the image</text>
+  <text x="497" y="541" text-anchor="middle" font-size="11" fill="#555">(or --source a mounted names.zip)</text>
+
+  <!-- sample -> Extract -->
+  <line x1="497" y1="480" x2="497" y2="422" stroke="#333" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="507" y="447" font-size="11" fill="#333">yobYYYY.txt</text>
+  <text x="507" y="461" font-size="11" fill="#333">CSV text</text>
+
+  <!-- pytest -->
+  <rect x="700" y="480" width="235" height="75" rx="8" fill="#f3f0fa" stroke="#6a51a3" stroke-width="1.2" stroke-dasharray="5 3"/>
+  <text x="817" y="504" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">pytest  tests/</text>
+  <text x="817" y="523" text-anchor="middle" font-size="11.5" fill="#333">verify each stage; run with:</text>
+  <text x="817" y="541" text-anchor="middle" font-size="11" font-family="Menlo, monospace" fill="#333">docker run ... pytest</text>
+  <line x1="760" y1="480" x2="590" y2="424" stroke="#6a51a3" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#arrow-grey)"/>
+  <line x1="817" y1="480" x2="817" y2="424" stroke="#6a51a3" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#arrow-grey)"/>
+  <line x1="875" y1="480" x2="1045" y2="424" stroke="#6a51a3" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#arrow-grey)"/>
+
+  <!-- Load -> container output -->
+  <line x1="1137" y1="420" x2="1137" y2="478" stroke="#333" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="1147" y="440" font-size="11" fill="#333">SQLite db,</text>
+  <text x="1147" y="454" font-size="11" fill="#333">CSV, JSON files</text>
+
+  <!-- Container output (mount point) -->
+  <rect x="1030" y="480" width="215" height="75" rx="8" fill="#fdf1e6" stroke="#c77a2e" stroke-width="1.5"/>
+  <text x="1137" y="506" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">/app/output/</text>
+  <text x="1137" y="526" text-anchor="middle" font-size="11.5" fill="#333">mount point (bind mount</text>
+  <text x="1137" y="542" text-anchor="middle" font-size="11.5" fill="#333">to host ./output/)</text>
+
+  <!-- Bind mount: container output -> host output -->
+  <path d="M1137,555 L1137,630 L302,630" fill="none" stroke="#c77a2e" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <text x="720" y="620" text-anchor="middle" font-size="12.5" fill="#8a4b10" font-weight="bold">bind mount  -v "$PWD/output":/app/output</text>
+  <text x="720" y="650" text-anchor="middle" font-size="11.5" fill="#8a4b10">files are written straight to the host folder and remain after the container is removed (--rm)</text>
+
+  <!-- Legend -->
+  <line x1="40" y1="735" x2="80" y2="735" stroke="#333" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="88" y="739" font-size="12" fill="#333">data flow (label = data / format)</text>
+  <line x1="320" y1="735" x2="360" y2="735" stroke="#777" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow-grey)"/>
+  <text x="368" y="739" font-size="12" fill="#333">one-time setup / tests</text>
+  <rect x="560" y="727" width="34" height="16" fill="none" stroke="#2b2b2b" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="602" y="739" font-size="12" fill="#333">container boundary</text>
+  <rect x="760" y="727" width="34" height="16" fill="none" stroke="#555" stroke-width="2"/>
+  <text x="802" y="739" font-size="12" fill="#333">host machine</text>
+</svg>
