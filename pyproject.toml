@@ -1,0 +1,9 @@
+[project]
+name = "baby-names-etl"
+version = "0.1.0"
+description = "ETL pipeline for the SSA Baby Names from Social Security Card Applications dataset"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

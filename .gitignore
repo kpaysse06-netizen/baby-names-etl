@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+output/
+# The full SSA archive is large; commit only data/sample/.
+names.zip
+data/raw/
+.DS_Store

@@ -1,0 +1,15 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t baby-names-etl .
+      - name: Run tests in container
+        run: docker run --rm baby-names-etl pytest -v
+      - name: Run pipeline in container
+        run: docker run --rm baby-names-etl
