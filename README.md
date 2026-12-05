@@ -1,6 +1,6 @@
 # Baby Names ETL Pipeline
 
-**Author:** kpaysse06 (xmw2sb)
+**Author:** Kendall Paysse (xmw2sb)
 
 An extract → transform → load pipeline for the U.S. Social Security Administration's
 **[Baby Names from Social Security Card Applications – National Data](https://catalog.data.gov/dataset/baby-names-from-social-security-card-applications-national-data)**
