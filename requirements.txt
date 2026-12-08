@@ -1,1 +1,6 @@
+# The pipeline itself uses only the Python standard library.
+# pymongo (+ dnspython for mongodb+srv:// URLs) is for the optional MongoDB load.
+pymongo==4.19.0
+dnspython==2.9.0
+# Tests
 pytest==8.3.4

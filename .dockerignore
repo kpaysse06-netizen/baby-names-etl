@@ -10,3 +10,6 @@ data/raw
 names.zip
 assets
 scripts
+.env
+.env.*
+!.env.example

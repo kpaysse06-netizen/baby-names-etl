@@ -1,0 +1,10 @@
+database: baby_names
+names_by_year: 300 documents
+name_summary: 108 documents
+rank-1 names by year (from MongoDB):
+  2021 F Olivia 17847
+  2021 M Liam 20424
+  2022 F Olivia 16670
+  2022 M Liam 20579
+  2023 F Olivia 15329
+  2023 M Liam 20904

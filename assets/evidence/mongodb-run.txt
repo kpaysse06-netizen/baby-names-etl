@@ -1,0 +1,5 @@
+INFO Extracted 300 raw rows from data/sample
+INFO Transformed into 300 yearly rows and 108 name summaries (0 rows rejected)
+INFO Loaded into output/baby_names.db, output/names_by_year.csv, output/name_summary.csv
+INFO Loaded 408 documents into MongoDB database 'baby_names'
+INFO Run metrics: {"source": "data/sample", "records_read": 300, "records_rejected": 0, "duplicates_merged": 0, "records_written": 300, "summary_rows_written": 108, "mongodb_documents_written": 408, "elapsed_seconds": 7.602}

@@ -8,3 +8,4 @@ output/
 names.zip
 data/raw/
 .DS_Store
+.env

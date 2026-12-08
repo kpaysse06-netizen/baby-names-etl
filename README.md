@@ -6,6 +6,7 @@ A containerized extract → transform → load pipeline for U.S. baby name data.
 Social Security Administration's yearly name files, rejects invalid rows, ranks every name
 within its year and sex, computes each name's share of births and an all-years summary,
 and saves the result as a SQLite database plus CSV files in a folder mounted from the host.
+Optionally, it also loads the results into MongoDB Atlas.
 
 ## Data source
 
@@ -30,6 +31,7 @@ names per sex per year (300 rows) with `scripts/make_sample.py`. No account or A
 | Extract | `pipeline/extract.py` → `extract()` | Reads every `yobYYYY.txt` from a folder or `names.zip`; takes the year from the file name; yields raw records (`year`, `name`, `sex`, `count` as text) one at a time, so the full dataset never sits in memory all at once |
 | Transform | `pipeline/transform.py` → `transform()` | Rejects rows with an invalid name, sex, or count (each one is logged and counted); trims and capitalizes names; converts counts to integers; merges duplicate (year, name, sex) rows; ranks names per year and sex (ties share a rank); computes `pct_of_births`; builds a per-name summary |
 | Load | `pipeline/load.py` → `load()` | Writes the SQLite tables `names_by_year` and `name_summary` plus a CSV copy of each; replaces them on every run (idempotent) |
+| Load (optional) | `pipeline/load_mongodb.py` → `load_mongodb()` | If `MONGODB_ATLAS_URL` is set, also replaces the `names_by_year` and `name_summary` collections in MongoDB |
 | Run | `pipeline/__main__.py` → `run()` | Runs the three stages in order and saves run metrics |
 
 ## Build, run, and test
@@ -64,13 +66,34 @@ pytest prints `PASSED`/`FAILED` for each test and exits with a non-zero status i
 
 ### Configuration
 
-None is required: no accounts, API keys, or environment variables (so there is no `.env.example`).
-The pipeline accepts two optional arguments:
+**None is required** for the sample run above: no accounts, API keys, or environment variables.
+
+Command-line options:
 
 | Argument | Default | Meaning |
 |---|---|---|
 | `--source` | `data/sample` | Folder of `yobYYYY.txt` files, or `names.zip` |
 | `--output` | `output` | Folder for the results |
+| `--skip-mongodb` | off | Skip MongoDB even if `MONGODB_ATLAS_URL` is set |
+
+Optional environment variables, for loading into MongoDB as well (see [`.env.example`](.env.example)):
+
+| Variable | Meaning |
+|---|---|
+| `MONGODB_ATLAS_URL` | Connection string, e.g. `mongodb+srv://cluster0.xxxxx.mongodb.net`. If unset, MongoDB is skipped |
+| `MONGODB_ATLAS_USER`, `MONGODB_ATLAS_PWD` | Database user and password |
+| `MONGODB_DATABASE` | Database name (default `baby_names`) |
+
+To load into MongoDB, either export the variables in your terminal and pass them by name, so the
+password never appears in the command:
+
+```bash
+docker run --rm -e MONGODB_ATLAS_URL -e MONGODB_ATLAS_USER -e MONGODB_ATLAS_PWD \
+  -v "$PWD/output":/app/output baby-names-etl
+```
+
+or copy `.env.example` to `.env`, fill it in, and run with `--env-file .env`. `.env` is listed
+in `.gitignore` and `.dockerignore`, so credentials never go into Git or the image.
 
 To run on the full SSA dataset (1880 to the latest year, about 2.2 million rows), download
 `names.zip` and mount it read-only. If your browser unzipped it into a `names` folder, mount
@@ -97,7 +120,10 @@ The full run took about 4 minutes and about 1 GB of memory in Docker (Rancher De
 | `baby_names.db` | SQLite database with tables `names_by_year` and `name_summary` |
 | `names_by_year.csv` | One row per year, name, and sex: `year, name, sex, count, rank, pct_of_births` |
 | `name_summary.csv` | One row per name and sex: `name, sex, total_count, first_year, last_year, peak_year, peak_count, years_present` |
-| `run_metrics.json` | Records read, rejected, merged, and written, plus elapsed time |
+| `run_metrics.json` | Records read, rejected, merged, and written, MongoDB documents written, plus elapsed time |
+
+With MongoDB enabled, the same rows are also in the collections `baby_names.names_by_year`
+(300 documents for the sample) and `baby_names.name_summary` (108).
 
 `pct_of_births` is the percent of births among the names in the input for that year and sex
 (in the sample, the top 50 names per sex).
@@ -110,7 +136,8 @@ Step 2 prints:
 INFO Extracted 300 raw rows from data/sample
 INFO Transformed into 300 yearly rows and 108 name summaries (0 rows rejected)
 INFO Loaded into output/baby_names.db, output/names_by_year.csv, output/name_summary.csv
-INFO Run metrics: {"source": "data/sample", "records_read": 300, "records_rejected": 0, "duplicates_merged": 0, "records_written": 300, "summary_rows_written": 108, "elapsed_seconds": 0.009}
+INFO MONGODB_ATLAS_URL not set: skipping the optional MongoDB load
+INFO Run metrics: {"source": "data/sample", "records_read": 300, "records_rejected": 0, "duplicates_merged": 0, "records_written": 300, "summary_rows_written": 108, "mongodb_documents_written": null, "elapsed_seconds": 0.01}
 ```
 
 (`elapsed_seconds` varies.) The complete expected CSV files are in
@@ -140,6 +167,7 @@ lists what each row should do.
 | Invalid or missing data | `tests/test_3_invalid_data.py` | Each kind of invalid row is rejected; the fixture rejects exactly 5 rows, and each rejection is logged |
 | Loading | `tests/test_4_load.py` | The database and CSV files have the expected columns and values; loading twice does not duplicate rows |
 | Complete pipeline | `tests/test_5_pipeline.py` | The fixture produces the exact expected rows and metrics (11 read, 5 rejected, 1 merged, 5 written); the sample run matches `data/expected_output/` |
+| MongoDB (optional load) | `tests/test_6_mongodb.py` | Settings come from environment variables; the collections get exactly the transformed rows and old documents are replaced. Uses a fake client, so no database or credentials are needed |
 
 GitHub Actions (`.github/workflows/tests.yml`) builds the image and runs the tests and the
 pipeline on every push.
@@ -153,28 +181,37 @@ python -m pipeline     # data/sample -> output/
 pytest -v
 ```
 
-The pipeline uses only the Python standard library (`csv`, `sqlite3`, `zipfile`, …), so
-`requirements.txt` lists only `pytest`.
+The core pipeline uses only the Python standard library (`csv`, `sqlite3`, `zipfile`, …).
+`requirements.txt` adds `pymongo`/`dnspython` for the optional MongoDB load and `pytest` for the tests.
 
 ## Project layout
 
 ```
 ├── Dockerfile
-├── requirements.txt          # pytest (the pipeline itself needs only the standard library)
-├── pipeline/                 # extract.py, transform.py, load.py, __main__.py
+├── requirements.txt          # pymongo, dnspython (optional MongoDB load), pytest
+├── .env.example              # optional MongoDB settings
+├── pipeline/                 # extract.py, transform.py, load.py, load_mongodb.py, __main__.py
 ├── tests/                    # pytest suite + fixtures/messy/
 ├── data/sample/              # sample input (SSA format)
 ├── data/expected_output/     # expected CSV output for the sample
 ├── assets/architecture.svg   # architecture diagram
+├── assets/evidence/          # logs from extra-credit runs
 ├── scripts/make_sample.py    # rebuilds data/sample from the full names.zip
 ├── LICENSE
 └── output/                   # created by a run (git-ignored)
 ```
 
+## Extra credit
+
+| Option | Evidence |
+|---|---|
+| **Run metrics**: records read, rejected, and written, plus elapsed time | Logged on every run and saved to `output/run_metrics.json` (see [Expected result](#expected-result)) |
+| **Database load**: MongoDB Atlas (Class 05) in addition to the files, credentials from environment variables, `.env.example` | [`assets/evidence/mongodb-run.txt`](assets/evidence/mongodb-run.txt) (pipeline run in Docker loading 408 documents) and [`assets/evidence/mongodb-query.txt`](assets/evidence/mongodb-query.txt) (a separate query reading them back from Atlas) |
+
 ## Credits and license
 
 - **Data:** U.S. Social Security Administration, *Baby Names from Social Security Card
   Applications – National Data*, via [data.gov](https://catalog.data.gov/dataset/baby-names-from-social-security-card-applications-national-data). Public domain (CC0 1.0).
-- **Tools:** Python, SQLite, [pytest](https://pytest.org), Docker, and the official
-  `python:3.12-slim` image.
+- **Tools:** Python, SQLite, [pytest](https://pytest.org), [PyMongo](https://pymongo.readthedocs.io),
+  MongoDB Atlas, Docker, and the official `python:3.12-slim` image.
 - **Code:** Kendall Paysse, released under the [MIT License](LICENSE).
