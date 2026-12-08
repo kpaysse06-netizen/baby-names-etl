@@ -64,6 +64,16 @@ pytest prints `PASSED`/`FAILED` for each test and exits with a non-zero status i
 
 > Windows PowerShell: replace `"$PWD/output"` with `"${PWD}/output"`.
 
+### Or run the published image without building
+
+The image is published on the GitHub Container Registry with the version tag `0.1.0`, for both
+Intel/AMD (`linux/amd64`) and Apple-chip (`linux/arm64`) computers. Docker downloads it on first use:
+
+```bash
+docker run --rm -v "$PWD/output":/app/output ghcr.io/kpaysse06-netizen/baby-names-etl:0.1.0
+docker run --rm ghcr.io/kpaysse06-netizen/baby-names-etl:0.1.0 pytest -v
+```
+
 ### Configuration
 
 **None is required** for the sample run above: no accounts, API keys, or environment variables.
@@ -206,6 +216,7 @@ The core pipeline uses only the Python standard library (`csv`, `sqlite3`, `zipf
 | Option | Evidence |
 |---|---|
 | **Run metrics**: records read, rejected, and written, plus elapsed time | Logged on every run and saved to `output/run_metrics.json` (see [Expected result](#expected-result)) |
+| **Published image**: GitHub Container Registry (Lab 09, Step 5), version tag `0.1.0`, runs without a build | [Run the published image](#or-run-the-published-image-without-building); [`assets/evidence/ghcr-image.txt`](assets/evidence/ghcr-image.txt) (registry manifest: amd64 + arm64) and [`assets/evidence/ghcr-run.txt`](assets/evidence/ghcr-run.txt) (pipeline and tests run from `ghcr.io` after deleting every local copy) |
 | **Database load**: MongoDB Atlas (Class 05) in addition to the files, credentials from environment variables, `.env.example` | [`assets/evidence/mongodb-run.txt`](assets/evidence/mongodb-run.txt) (pipeline run in Docker loading 408 documents) and [`assets/evidence/mongodb-query.txt`](assets/evidence/mongodb-query.txt) (a separate query reading them back from Atlas) |
 
 ## Credits and license

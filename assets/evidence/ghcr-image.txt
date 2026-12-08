@@ -1,0 +1,26 @@
+Name:      ghcr.io/kpaysse06-netizen/baby-names-etl:0.1.0
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:23a52fedc5848d98948607cabc083e0ea733684af2244d4d2b2797cc7206e445
+           
+Manifests: 
+  Name:        ghcr.io/kpaysse06-netizen/baby-names-etl:0.1.0@sha256:a637f4fe23ad67609b25079e754e4ffb940b02864774274289ceb36ec37a67bd
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+               
+  Name:        ghcr.io/kpaysse06-netizen/baby-names-etl:0.1.0@sha256:6ac04d41a60a5686d058de59302249fb866af9593c31f0663c9116f6c2f8437d
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64
+               
+  Name:        ghcr.io/kpaysse06-netizen/baby-names-etl:0.1.0@sha256:af87b26e97fdc6a6ef52a19c1695b3ee8d0413bbfcfce56b600c26f2a1f3ae9c
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:a637f4fe23ad67609b25079e754e4ffb940b02864774274289ceb36ec37a67bd
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        ghcr.io/kpaysse06-netizen/baby-names-etl:0.1.0@sha256:af30c01c597256139399cb6f805c41784d8f975a2293f6be7d62bdfdd158664a
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:6ac04d41a60a5686d058de59302249fb866af9593c31f0663c9116f6c2f8437d
+    vnd.docker.reference.type:   attestation-manifest
